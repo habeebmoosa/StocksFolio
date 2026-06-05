@@ -1,0 +1,49 @@
+version: "3.9"
+
+services:
+  portfolio-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: portfolio-manager-agent
+    ports:
+      - "8002:8000"
+    environment:
+      # Google AI Configuration
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - GOOGLE_GENAI_USE_VERTEXAI=${GOOGLE_GENAI_USE_VERTEXAI:-false}
+      - GOOGLE_CLOUD_PROJECT=${GOOGLE_CLOUD_PROJECT:-}
+
+      # Model Configuration
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
+
+      # Alpha Vantage Stock Data API
+      - ALPHA_VANTAGE_API_KEY=${ALPHA_VANTAGE_API_KEY:-demo}
+
+      # Python Configuration
+      - PYTHONUNBUFFERED=1
+
+    env_file:
+      - .env
+
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - portfolio_manager_network
+
+networks:
+  portfolio_manager_network:
+    driver: bridge
