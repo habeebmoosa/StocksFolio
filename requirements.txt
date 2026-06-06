@@ -40,3 +40,11 @@ opentelemetry-exporter-otlp-proto-http>=1.30.0
 duckdb>=1.0.0
 # Data sources used: SEC EDGAR (no key), FRED fredgraph CSV (no key),
 # Tiingo EOD (free TIINGO_API_KEY), Alpha Vantage (fallback). All via httpx.
+
+# ── Deterministic quant engine (Phase 2) ────────────────────────────────────
+# Portfolio optimization (Markowitz / Black-Litterman / HRP / CVaR). Pulls in
+# cvxpy (+ a solver) and scikit-learn. Metrics/backtest use numpy/pandas/scipy.
+pyportfolioopt>=1.5.5
+cvxpy>=1.4.0
+scikit-learn>=1.3.0
+scipy>=1.11.0

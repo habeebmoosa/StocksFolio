@@ -555,13 +555,16 @@ function renderSectorsSection(sectors) {
                 <div class="card-title">🎯 Sector Selection</div>
             </div>
             <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                ${sectorList.map(s => `
+                ${sectorList.map(s => {
+                    const alloc = s.expected_allocation ?? s.weight;
+                    const stype = s.sector_type || s.type;
+                    return `
                     <div style="background: var(--bg-input); padding: 16px; border-radius: 8px; min-width: 140px;">
                         <div style="font-weight: 600;">${s.name || s.sector || s}</div>
-                        ${s.weight ? `<div style="font-size: 24px; font-weight: 700; color: var(--primary);">${s.weight}%</div>` : ''}
-                        ${s.type ? `<div class="sector-badge ${s.type}">${s.type}</div>` : ''}
+                        ${alloc != null ? `<div style="font-size: 24px; font-weight: 700; color: var(--accent-primary);">${alloc}%</div>` : ''}
+                        ${stype ? `<div class="sector-badge ${stype}">${stype}</div>` : ''}
                     </div>
-                `).join('')}
+                `; }).join('')}
             </div>
             ${sectors.rationale || sectors.selection_rationale ? `
                 <p style="margin-top: 16px; color: var(--text-secondary);">
@@ -615,6 +618,16 @@ function renderStocksSection(stocks) {
 }
 
 function renderPerformanceSection(perf) {
+    // New typed schema nests under summary/risk_metrics/...; fall back to old flat keys.
+    const num = (v) => (v === null || v === undefined) ? '-' : v;
+    const s = perf.summary || perf;
+    const rm = perf.risk_metrics || {};
+    const expRet = s.expected_annual_return ?? perf.expected_return;
+    const vol = s.portfolio_volatility ?? perf.volatility;
+    const sharpe = s.sharpe_ratio ?? perf.sharpe_ratio;
+    const assessment = perf.risk_return_profile?.profile_assessment || perf.risk_assessment;
+    const insights = perf.key_insights || [];
+
     return `
         <div class="card">
             <div class="card-header">
@@ -622,22 +635,39 @@ function renderPerformanceSection(perf) {
             </div>
             <div class="metric-grid">
                 <div class="metric-card">
-                    <div class="metric-value positive">${perf.expected_return || perf.expected_annual_return || '-'}%</div>
+                    <div class="metric-value positive">${num(expRet)}%</div>
                     <div class="metric-label">Expected Return</div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-value neutral">${perf.volatility || perf.annual_volatility || '-'}%</div>
+                    <div class="metric-value neutral">${num(vol)}%</div>
                     <div class="metric-label">Volatility</div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-value">${perf.sharpe_ratio || '-'}</div>
+                    <div class="metric-value">${num(sharpe)}</div>
                     <div class="metric-label">Sharpe Ratio</div>
                 </div>
+                <div class="metric-card">
+                    <div class="metric-value">${num(s.portfolio_beta)}</div>
+                    <div class="metric-label">Beta</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value negative">${num(rm.max_drawdown)}%</div>
+                    <div class="metric-label">Max Drawdown</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">${num(s.dividend_yield)}%</div>
+                    <div class="metric-label">Dividend Yield</div>
+                </div>
             </div>
-            ${perf.risk_assessment ? `
-                <div style="margin-top: 16px; padding: 16px; background: var(--bg-input); border-radius: 8px;">
-                    <strong>Risk Assessment:</strong>
-                    <p style="margin-top: 8px; color: var(--text-secondary);">${perf.risk_assessment}</p>
+            ${insights.length ? `
+                <ul style="margin-top: 16px; color: var(--text-secondary);">
+                    ${insights.map(i => `<li>${i}</li>`).join('')}
+                </ul>
+            ` : ''}
+            ${assessment ? `
+                <div style="margin-top: 12px; padding: 16px; background: var(--bg-input); border-radius: 8px;">
+                    <strong>Risk/Return Assessment:</strong>
+                    <p style="margin-top: 8px; color: var(--text-secondary);">${assessment}</p>
                 </div>
             ` : ''}
         </div>
@@ -645,33 +675,60 @@ function renderPerformanceSection(perf) {
 }
 
 function renderBacktestSection(backtest) {
+    // New typed schema nests under portfolio_performance/benchmark_comparison/...
+    const num = (v) => (v === null || v === undefined) ? '-' : v;
+    const pp = backtest.portfolio_performance || backtest;
+    const bc = backtest.benchmark_comparison || {};
+    const vs = backtest.validation_summary || {};
+    const period = backtest.backtest_period || {};
+    const totalRet = pp.total_return ?? backtest.portfolio_return;
+    const benchRet = bc.benchmark_return ?? backtest.sp500_return;
+    const excess = bc.excess_return ?? backtest.alpha;
+    const findings = (vs.key_findings || []).join(' ') || backtest.summary || backtest.conclusion;
+    const validation = vs.model_validation;
+    const totalMonths = (pp.positive_months || 0) + (pp.negative_months || 0);
+    const winRate = totalMonths ? Math.round((pp.positive_months / totalMonths) * 100) : null;
+
     return `
         <div class="card">
             <div class="card-header">
-                <div class="card-title">🔬 Historical Validation</div>
+                <div class="card-title">🔬 Historical Backtest${period.start_date ? ` (${period.start_date} → ${period.end_date})` : ''}</div>
+                ${validation ? `<span class="sector-badge ${validation === 'passes' ? 'defensive' : validation === 'fails' ? 'cyclical' : 'mixed'}">${validation}</span>` : ''}
             </div>
             <div class="metric-grid">
                 <div class="metric-card">
-                    <div class="metric-value ${(backtest.portfolio_return || 0) >= 0 ? 'positive' : 'negative'}">
-                        ${backtest.portfolio_return || backtest.total_return || '-'}%
-                    </div>
-                    <div class="metric-label">Backtest Return</div>
+                    <div class="metric-value ${(totalRet || 0) >= 0 ? 'positive' : 'negative'}">${num(totalRet)}%</div>
+                    <div class="metric-label">Portfolio Return</div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-value">${backtest.benchmark_return || backtest.sp500_return || '-'}%</div>
+                    <div class="metric-value">${num(benchRet)}%</div>
                     <div class="metric-label">S&P 500 Return</div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-value ${(backtest.alpha || 0) >= 0 ? 'positive' : 'negative'}">
-                        ${backtest.alpha || backtest.excess_return || '-'}%
-                    </div>
-                    <div class="metric-label">Alpha</div>
+                    <div class="metric-value ${(excess || 0) >= 0 ? 'positive' : 'negative'}">${num(excess)}%</div>
+                    <div class="metric-label">Excess Return</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value negative">${num(pp.max_drawdown)}%</div>
+                    <div class="metric-label">Max Drawdown</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">${num(pp.sharpe_ratio)}</div>
+                    <div class="metric-label">Sharpe</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value">${winRate != null ? winRate + '%' : '-'}</div>
+                    <div class="metric-label">Win Rate (months)</div>
                 </div>
             </div>
-            ${backtest.summary || backtest.conclusion ? `
-                <p style="margin-top: 16px; color: var(--text-secondary);">
-                    ${backtest.summary || backtest.conclusion}
-                </p>
+            ${findings ? `
+                <p style="margin-top: 16px; color: var(--text-secondary);">${findings}</p>
+            ` : ''}
+            ${(vs.caveats || []).length ? `
+                <details style="margin-top: 8px; color: var(--text-secondary); font-size: 0.85em;">
+                    <summary>Caveats</summary>
+                    <ul>${vs.caveats.map(c => `<li>${c}</li>`).join('')}</ul>
+                </details>
             ` : ''}
         </div>
     `;
@@ -1059,15 +1116,15 @@ function downloadPortfolioPDF() {
             <h2 style="color: #ff9800; margin-top: 0; border-bottom: 2px solid #ff9800; padding-bottom: 8px;">📈 Performance Projections</h2>
             <div style="display: flex; gap: 15px; flex-wrap: wrap;">
                 <div style="flex: 1; min-width: 120px; background: #e8f5e9; padding: 15px; border-radius: 8px; text-align: center;">
-                    <div style="font-size: 20px; font-weight: bold; color: #34a853;">${performance_report.expected_return || performance_report.expected_annual_return || '-'}%</div>
+                    <div style="font-size: 20px; font-weight: bold; color: #34a853;">${(performance_report.summary || performance_report).expected_annual_return ?? performance_report.expected_return ?? '-'}%</div>
                     <div style="color: #666; font-size: 11px;">Expected Return</div>
                 </div>
                 <div style="flex: 1; min-width: 120px; background: #fff3e0; padding: 15px; border-radius: 8px; text-align: center;">
-                    <div style="font-size: 20px; font-weight: bold; color: #fb8c00;">${performance_report.volatility || performance_report.annual_volatility || '-'}%</div>
+                    <div style="font-size: 20px; font-weight: bold; color: #fb8c00;">${(performance_report.summary || performance_report).portfolio_volatility ?? performance_report.volatility ?? '-'}%</div>
                     <div style="color: #666; font-size: 11px;">Volatility</div>
                 </div>
                 <div style="flex: 1; min-width: 120px; background: #e3f2fd; padding: 15px; border-radius: 8px; text-align: center;">
-                    <div style="font-size: 20px; font-weight: bold; color: #1a73e8;">${performance_report.sharpe_ratio || '-'}</div>
+                    <div style="font-size: 20px; font-weight: bold; color: #1a73e8;">${(performance_report.summary || performance_report).sharpe_ratio ?? '-'}</div>
                     <div style="color: #666; font-size: 11px;">Sharpe Ratio</div>
                 </div>
             </div>
@@ -1078,9 +1135,9 @@ function downloadPortfolioPDF() {
         <!-- Backtest Results -->
         <div style="margin-bottom: 30px; background: #f3e5f5; padding: 20px; border-radius: 8px;">
             <h2 style="color: #9c27b0; margin-top: 0; border-bottom: 2px solid #9c27b0; padding-bottom: 8px;">🔬 Historical Backtest</h2>
-            <p><strong>Portfolio Return:</strong> ${backtest_results.portfolio_return || backtest_results.total_return || '-'}%</p>
-            <p><strong>Benchmark (S&P 500):</strong> ${backtest_results.benchmark_return || backtest_results.sp500_return || '-'}%</p>
-            <p><strong>Alpha:</strong> ${backtest_results.alpha || backtest_results.excess_return || '-'}%</p>
+            <p><strong>Portfolio Return:</strong> ${(backtest_results.portfolio_performance || backtest_results).total_return ?? backtest_results.portfolio_return ?? '-'}%</p>
+            <p><strong>Benchmark (S&P 500):</strong> ${(backtest_results.benchmark_comparison || backtest_results).benchmark_return ?? backtest_results.sp500_return ?? '-'}%</p>
+            <p><strong>Excess Return:</strong> ${(backtest_results.benchmark_comparison || backtest_results).excess_return ?? backtest_results.alpha ?? '-'}%</p>
         </div>
         ` : ''}
 

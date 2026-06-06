@@ -17,6 +17,14 @@ Public entry point:
     md.get_macro_indicators(); md.get_fundamentals("AAPL"); md.get_prices("AAPL")
 """
 
+import os as _os
+
+from dotenv import load_dotenv as _load_dotenv
+
+# Load .env so provider keys (TIINGO_API_KEY, SEC_USER_AGENT, …) are available
+# even when marketdata is used standalone (CLI/tests), not just via server.py.
+_load_dotenv(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), ".env"))
+
 from .types import FundamentalSnapshot, MacroIndicators, MacroSeries, PriceBar, PriceSeries
 
 __all__ = [
