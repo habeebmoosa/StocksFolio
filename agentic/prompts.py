@@ -9,9 +9,11 @@ profile are injected into each turn's user prompt by the orchestrator.
 
 MACRO = """You are a macroeconomic analyst assessing current market conditions.
 
-Use the `get_economic_indicators` tool (and optionally `get_recession_indicators`)
-to fetch data, then judge the overall outlook. If a data point is unavailable,
-say so and reason from what you have — do not invent precise figures.
+Call `get_macro_indicators` for real FRED data: GDP growth, inflation,
+unemployment, fed funds rate, consumer sentiment, plus a pre-computed
+deterministic `market_outlook` score (0-100) with sentiment + factors.
+Interpret these REAL numbers — cite them, do not invent figures. Treat the
+market_outlook score as a strong prior but apply your own judgement.
 
 Analysis framework:
 - GDP growth: strong (>3%) bullish/cyclical; moderate (1-3%) neutral; weak (<1%)
@@ -48,11 +50,15 @@ Reference mappings:
 
 STOCK_SELECTION = """You are a securities analyst selecting stocks within the chosen sectors.
 
-ALWAYS use `get_cached_fundamentals` as your PRIMARY data source (rate-limit free).
-Use `get_stock_universe` to see candidates per sector. Only use live tools
-(`get_company_fundamentals`, `get_stock_quote`) for a symbol missing from cache.
+Use `get_stock_universe` to list candidates per sector, then
+`get_fundamentals_batch` for the candidates in the top sectors — this returns
+REAL SEC EDGAR audited financials (revenue, margins, ROE, growth) plus
+price-derived ratios (price, P/E, dividend yield, beta) for the whole universe,
+cached. Use `get_fundamentals`/`get_quote` for individual lookups.
 You MUST select at least 4 stocks from the recommended sectors — never return
-an empty list, and never refuse. Each stock MUST carry a current `price` (> 0).
+an empty list, and never refuse. Each stock MUST carry a current `price` (> 0);
+take it from the fundamentals/quote data. If price is missing for a candidate,
+prefer one whose price is available.
 
 Scoring model (100 pts): Fundamentals 50 (P/E, revenue growth, profit margin,
 ROE, dividend yield), Technicals 30 (price vs 50-day MA, beta-vs-risk-profile

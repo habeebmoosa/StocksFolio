@@ -34,3 +34,9 @@ sqlmodel>=0.0.24
 langfuse>=4.0.0
 opentelemetry-sdk>=1.30.0
 opentelemetry-exporter-otlp-proto-http>=1.30.0
+
+# ── Real data backbone (Phase 1) ────────────────────────────────────────────
+# Local analytical cache (price bars / fundamentals / macro) with TTL + provenance.
+duckdb>=1.0.0
+# Data sources used: SEC EDGAR (no key), FRED fredgraph CSV (no key),
+# Tiingo EOD (free TIINGO_API_KEY), Alpha Vantage (fallback). All via httpx.

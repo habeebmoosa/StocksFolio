@@ -30,18 +30,19 @@ from schemas import (
 from . import config, prompts
 
 # Tools (plain functions; docstrings act as the tool schema) ──────────────────
-from tools.macro_data import get_economic_indicators, get_recession_indicators
+# Real data via the MarketData service (FRED macro, SEC EDGAR fundamentals,
+# Tiingo→AV prices; all cached). Replaces the Alpha-Vantage-direct tools.
+from tools.market_tools import (
+    get_fundamentals,
+    get_fundamentals_batch,
+    get_macro_indicators,
+    get_price_history,
+    get_quote,
+)
 from tools.data_access import (
-    get_cached_fundamentals,
     get_risk_profile_config,
     get_sector_correlations,
     get_stock_universe,
-)
-from tools.stock_api import (
-    get_company_fundamentals,
-    get_historical_prices,
-    get_stock_quote,
-    search_stocks,
 )
 from tools.calculations import (
     calculate_beta,
@@ -88,7 +89,7 @@ def get_agents() -> PipelineAgents:
     return PipelineAgents(
         macro=_agent(
             prompts.MACRO, MacroOutlook,
-            [get_economic_indicators, get_recession_indicators], "macro_agent",
+            [get_macro_indicators], "macro_agent",
         ),
         sector=_agent(
             prompts.SECTOR, TopSectors,
@@ -96,27 +97,26 @@ def get_agents() -> PipelineAgents:
         ),
         stock_selection=_agent(
             prompts.STOCK_SELECTION, SelectedStocks,
-            [get_stock_universe, get_cached_fundamentals,
-             get_company_fundamentals, get_stock_quote, search_stocks],
+            [get_stock_universe, get_fundamentals_batch, get_fundamentals, get_quote],
             "stock_selection_agent",
         ),
         portfolio=_agent(
             prompts.PORTFOLIO, Portfolio,
-            [get_risk_profile_config, get_historical_prices,
+            [get_risk_profile_config, get_price_history,
              calculate_correlation_matrix, calculate_portfolio_volatility,
              calculate_portfolio_return],
             "portfolio_construction_agent",
         ),
         performance=_agent(
             prompts.PERFORMANCE, PerformanceReport,
-            [get_historical_prices, calculate_sharpe_ratio,
+            [get_price_history, calculate_sharpe_ratio,
              calculate_portfolio_volatility, calculate_max_drawdown,
              calculate_beta, calculate_var],
             "performance_agent",
         ),
         backtest=_agent(
             prompts.BACKTEST, BacktestResults,
-            [get_historical_prices, calculate_sharpe_ratio,
+            [get_price_history, calculate_sharpe_ratio,
              calculate_max_drawdown, calculate_portfolio_return],
             "backtest_agent",
         ),
