@@ -24,3 +24,13 @@ pydantic>=2.0.0
 
 # Rate Limiting
 ratelimit>=2.2.1
+
+# ── Typed agentic pipeline (Phase 0 rebuild) ────────────────────────────────
+# Model-agnostic orchestration with typed outputs (Gemini free tier or local Ollama)
+pydantic-ai>=1.0.0
+# SQLite persistence (runs/profiles/portfolios/audit)
+sqlmodel>=0.0.24
+# Observability: trace LLM calls to an EXTERNALLY-HOSTED Langfuse via OpenTelemetry
+langfuse>=4.0.0
+opentelemetry-sdk>=1.30.0
+opentelemetry-exporter-otlp-proto-http>=1.30.0

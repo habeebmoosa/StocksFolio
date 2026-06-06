@@ -24,3 +24,6 @@ node_modules/
 *.DS_Store
 *.vscode/
 *.idea/
+
+CLAUDE.md
+ADVANCED_ROADMAP.md
